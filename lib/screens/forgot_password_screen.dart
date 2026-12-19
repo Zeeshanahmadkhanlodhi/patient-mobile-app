@@ -1,158 +1,75 @@
 import 'package:flutter/material.dart';
 
 import '../api/auth_repository.dart';
-import '../navigation/app_page_route.dart';
-import '../theme/app_colors.dart';
-import '../widgets/auth_shell.dart';
-import 'reset_password_screen.dart';
+import '../theme/calm_ledger_context.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key, required this.auth, this.initialEmail});
+  const ForgotPasswordScreen({super.key, required this.auth});
 
   final AuthRepository auth;
-  final String? initialEmail;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  late final TextEditingController email;
-  String? error;
-  String? success;
+  final email = TextEditingController();
   bool busy = false;
+  String? message;
+  String? error;
 
-  @override
-  void initState() {
-    super.initState();
-    email = TextEditingController(text: widget.initialEmail ?? '');
-  }
-
-  @override
-  void dispose() {
-    email.dispose();
-    super.dispose();
+  Future<void> _submit() async {
+    setState(() {
+      busy = true;
+      error = null;
+      message = null;
+    });
+    try {
+      await widget.auth.forgotPassword(email.text.trim());
+      setState(() => message = 'If an account exists, a reset link will be emailed shortly.');
+    } catch (e) {
+      setState(() => error = e.toString());
+    } finally {
+      setState(() => busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AuthShell(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: busy ? null : () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
-                ),
-                const Expanded(
-                  child: Text(
-                    'Reset password',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ),
-              ],
+    final sem = context.calmLedger;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Forgot password')),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enter your clinic email. Password reset uses the emr-v2 portal when your clinic has it enabled.',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-              children: [
-                const AuthHeader(
-                  title: 'Forgot password?',
-                  subtitle:
-                      'Enter your clinic email. We will send a reset link that opens CarePath with your details filled in.',
-                ),
-                const SizedBox(height: 32),
-                AuthTextField(
-                  controller: email,
-                  label: 'Email',
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.done,
-                  autocorrect: false,
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 16),
-                  AuthErrorBanner(message: error!),
-                ],
-                if (success != null) ...[
-                  const SizedBox(height: 16),
-                  AuthSuccessBanner(message: success!),
-                ],
-                const SizedBox(height: 24),
-                AuthPrimaryButton(
-                  label: busy ? 'Sending…' : 'Send reset link',
-                  busy: busy,
-                  onPressed: _submit,
-                ),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () {
-                          AppPageRoute.push(
-                            context,
-                            ResetPasswordScreen(
-                              auth: widget.auth,
-                              initialEmail: email.text.trim(),
-                            ),
-                          );
-                        },
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.teal,
-                    textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                  ),
-                  child: const Text('I already have a reset token'),
-                ),
-                TextButton(
-                  onPressed: busy ? null : () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.muted,
-                    textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                  ),
-                  child: const Text('Back to sign in'),
-                ),
-              ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email'),
             ),
-          ),
-        ],
+            if (error != null) ...[
+              const SizedBox(height: 12),
+              Text(error!, style: TextStyle(color: sem.danger.fg)),
+            ],
+            if (message != null) ...[
+              const SizedBox(height: 12),
+              Text(message!, style: TextStyle(color: sem.success.fg)),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: busy ? null : _submit,
+              child: const Text('Send reset link'),
+            ),
+          ],
+        ),
       ),
     );
-  }
-
-  Future<void> _submit() async {
-    final value = email.text.trim();
-    if (value.isEmpty) {
-      setState(() {
-        error = 'Enter the email for your clinic account.';
-        success = null;
-      });
-      return;
-    }
-
-    setState(() {
-      busy = true;
-      error = null;
-      success = null;
-    });
-
-    try {
-      final data = await widget.auth.forgotPassword(value);
-      if (!mounted) return;
-      setState(() {
-        success = (data['message'] as String?) ??
-            'If that email is registered at this clinic, we sent a reset link.';
-      });
-    } catch (e) {
-      setState(() => error = e.toString().replaceFirst('Exception: ', ''));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
   }
 }

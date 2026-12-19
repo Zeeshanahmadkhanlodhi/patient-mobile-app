@@ -5,30 +5,55 @@ class RecordsRepository {
 
   final ApiClient client;
 
-  Future<Map<String, dynamic>> chart() async {
-    final data = await client.get('/records');
-    return (data['chart'] as Map<String, dynamic>?) ?? {};
+  Future<List<Map<String, dynamic>>> labResults() async {
+    final data = await client.get('/portal/lab-results');
+    return _rows(data, 'results', alt: 'labResults');
   }
 
-  Future<Map<String, dynamic>> encounter(String encounterId) {
-    return client.get('/records/encounters/$encounterId');
+  Future<List<Map<String, dynamic>>> visitSummaries() async {
+    final data = await client.get('/portal/visit-summaries');
+    return _rows(data, 'summaries');
   }
 
-  Future<Map<String, dynamic>> disclosures() {
-    return client.get('/records/disclosures');
+  Future<List<Map<String, dynamic>>> refillRequests() async {
+    final data = await client.get('/portal/refill-requests');
+    return _rows(data, 'requests');
   }
 
-  Future<void> logVital({
-    required String kind,
-    int? systolic,
-    int? diastolic,
-    num? value,
-  }) async {
-    await client.post('/records/vitals', {
-      'kind': kind,
-      if (systolic case final systolic?) 'systolic': systolic,
-      if (diastolic case final diastolic?) 'diastolic': diastolic,
-      if (value case final value?) 'value': value,
+  Future<Map<String, dynamic>> requestRefill(String prescriptionId, {String? note, String? pharmacyId}) {
+    return client.post('/portal/refill-requests', {
+      'prescriptionId': prescriptionId,
+      'note': ?(note != null && note.isNotEmpty ? note : null),
+      'pharmacyId': ?pharmacyId,
     }, auth: true);
+  }
+
+  Future<Map<String, dynamic>> chartShare({required int ttlHours, required int maxAccesses}) {
+    return client.post('/portal/chart-share', {
+      'ttlHours': ttlHours,
+      'maxAccesses': maxAccesses,
+    }, auth: true);
+  }
+
+  Future<Map<String, dynamic>> exportSummary() => client.get('/portal/records/export');
+
+  Future<Map<String, dynamic>> fhirBundle() => client.get('/portal/patient-access/bundle');
+
+  Future<Map<String, dynamic>> transmitRecords({required String recipient, required String format}) {
+    return client.post('/portal/records/transmit', {
+      'recipient': recipient,
+      'format': format,
+    }, auth: true);
+  }
+
+  List<Map<String, dynamic>> _rows(Map<String, dynamic> data, String key, {String? alt}) {
+    final rows = data[key] ?? (alt != null ? data[alt] : null) ?? data['items'] ?? data['data'];
+    if (rows is List) {
+      return [
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
+    }
+    return [];
   }
 }

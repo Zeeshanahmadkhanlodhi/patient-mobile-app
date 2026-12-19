@@ -3,18 +3,23 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Single Laravel API contract shared with the Inertia web client.
+/// Verified emr-v2 portal/public API client for AdventEMR Patient Mobile.
 class ApiClient {
-  ApiClient({this.baseUrlOverride, this.tenantSlugOverride});
+  ApiClient({this.baseUrlOverride, this.tenantSlugOverride, http.Client? httpClient})
+      : _http = httpClient ?? http.Client();
 
-  static const defaultBaseUrl = 'http://127.0.0.1:8010/api/v1';
-  static const defaultTenantSlug = 'riverside';
+  static const defaultBaseUrl = 'http://127.0.0.1:3000/api';
+  static const defaultTenantSlug = 'demo';
   static const baseUrlKey = 'api_base_url';
   static const tenantSlugKey = 'tenant_slug';
+  static const accessTokenKey = 'access_token';
+  static const proxyPatientIdKey = 'proxy_patient_id';
 
   final String? baseUrlOverride;
   final String? tenantSlugOverride;
+  final http.Client _http;
 
+  /// Normalize user-entered gateway root to `{origin}/api`.
   static String normalizeBaseUrl(String raw) {
     var url = raw.trim();
     if (url.isEmpty) {
@@ -24,8 +29,8 @@ class ApiClient {
       url = 'http://$url';
     }
     url = url.replaceFirst(RegExp(r'/+$'), '');
-    if (!url.contains('/api')) {
-      url = '$url/api/v1';
+    if (!url.endsWith('/api')) {
+      url = '$url/api';
     }
     return url;
   }
@@ -51,13 +56,50 @@ class ApiClient {
     return normalizeTenantSlug(prefs.getString(tenantSlugKey) ?? defaultTenantSlug);
   }
 
+  Future<String?> proxyPatientId() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(proxyPatientIdKey);
+  }
+
+  Future<void> setProxyPatientId(String? patientId) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (patientId == null || patientId.isEmpty) {
+      await prefs.remove(proxyPatientIdKey);
+    } else {
+      await prefs.setString(proxyPatientIdKey, patientId);
+    }
+  }
+
   Future<void> saveEndpoint({required String baseUrl, required String tenantSlug}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(baseUrlKey, normalizeBaseUrl(baseUrl));
     await prefs.setString(tenantSlugKey, normalizeTenantSlug(tenantSlug));
   }
 
-  Future<Map<String, String>> _headers({bool auth = false}) async {
+  Future<void> persistAccessToken(String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(accessTokenKey, token);
+    await prefs.remove('token');
+  }
+
+  Future<void> clearSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(accessTokenKey);
+    await prefs.remove('token');
+    await prefs.remove(proxyPatientIdKey);
+  }
+
+  Future<String?> accessToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(accessTokenKey) ?? prefs.getString('token');
+  }
+
+  Future<bool> hasSession() async {
+    final token = await accessToken();
+    return token != null && token.isNotEmpty;
+  }
+
+  Future<Map<String, String>> headers({bool auth = false}) async {
     final headers = <String, String>{
       'Accept': 'application/json',
       'Content-Type': 'application/json',
@@ -65,14 +107,29 @@ class ApiClient {
     };
 
     if (auth) {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
-      if (token != null) {
+      final token = await accessToken();
+      if (token != null && token.isNotEmpty) {
         headers['Authorization'] = 'Bearer $token';
+      }
+      final proxyId = await proxyPatientId();
+      if (proxyId != null && proxyId.isNotEmpty) {
+        headers['X-Proxy-Patient-Id'] = proxyId;
       }
     }
 
     return headers;
+  }
+
+  Future<Map<String, dynamic>> get(String path, {bool auth = true}) async {
+    try {
+      final response = await _http.get(
+        Uri.parse('${await baseUrl()}$path'),
+        headers: await headers(auth: auth),
+      );
+      return _decode(response);
+    } on http.ClientException catch (e) {
+      throw ApiException(_connectionMessage(e));
+    }
   }
 
   Future<Map<String, dynamic>> post(
@@ -81,60 +138,48 @@ class ApiClient {
     bool auth = false,
   }) async {
     try {
-      final response = await http.post(
+      final response = await _http.post(
         Uri.parse('${await baseUrl()}$path'),
-        headers: await _headers(auth: auth),
+        headers: await headers(auth: auth),
         body: jsonEncode(body),
       );
       return _decode(response);
     } on http.ClientException catch (e) {
-      throw Exception(_connectionMessage(e));
+      throw ApiException(_connectionMessage(e));
     }
   }
 
-  Future<Map<String, dynamic>> put(
+  Future<Map<String, dynamic>> patch(
     String path,
     Map<String, dynamic> body, {
     bool auth = true,
   }) async {
     try {
-      final response = await http.put(
+      final response = await _http.patch(
         Uri.parse('${await baseUrl()}$path'),
-        headers: await _headers(auth: auth),
+        headers: await headers(auth: auth),
         body: jsonEncode(body),
       );
       return _decode(response);
     } on http.ClientException catch (e) {
-      throw Exception(_connectionMessage(e));
+      throw ApiException(_connectionMessage(e));
     }
   }
 
   Future<Map<String, dynamic>> delete(
-    String path,
-    Map<String, dynamic> body, {
+    String path, {
     bool auth = true,
+    Map<String, dynamic>? body,
   }) async {
     try {
-      final response = await http.delete(
+      final response = await _http.delete(
         Uri.parse('${await baseUrl()}$path'),
-        headers: await _headers(auth: auth),
-        body: jsonEncode(body),
+        headers: await headers(auth: auth),
+        body: body == null ? null : jsonEncode(body),
       );
       return _decode(response);
     } on http.ClientException catch (e) {
-      throw Exception(_connectionMessage(e));
-    }
-  }
-
-  Future<Map<String, dynamic>> get(String path) async {
-    try {
-      final response = await http.get(
-        Uri.parse('${await baseUrl()}$path'),
-        headers: await _headers(auth: true),
-      );
-      return _decode(response);
-    } on http.ClientException catch (e) {
-      throw Exception(_connectionMessage(e));
+      throw ApiException(_connectionMessage(e));
     }
   }
 
@@ -144,18 +189,26 @@ class ApiClient {
         detail.contains('failed host lookup') ||
         detail.contains('network is unreachable') ||
         detail.contains('timed out')) {
-      return 'Cannot reach the clinic portal. Make sure it is running, then try again.';
+      return 'Cannot reach the clinic portal. Check your connection and clinic URL, then try again.';
     }
     return error.message;
   }
 
   Map<String, dynamic> _decode(http.Response response) {
-    final decoded = jsonDecode(response.body);
+    final body = response.body;
+    if (body.isEmpty) {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return <String, dynamic>{};
+      }
+      throw ApiException('Request failed (${response.statusCode})');
+    }
+
+    final decoded = jsonDecode(body);
     if (decoded is! Map<String, dynamic>) {
-      throw Exception('Unexpected response from portal API');
+      throw ApiException('Unexpected response from portal API');
     }
     if (response.statusCode >= 400) {
-      throw Exception(_errorMessage(decoded, response.statusCode));
+      throw ApiException(_errorMessage(decoded, response.statusCode));
     }
     return decoded;
   }
@@ -180,4 +233,14 @@ class ApiClient {
 
     return 'Request failed ($statusCode)';
   }
+
+  void close() => _http.close();
+}
+
+class ApiException implements Exception {
+  ApiException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }

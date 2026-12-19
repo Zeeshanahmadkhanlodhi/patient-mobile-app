@@ -4,11 +4,14 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import '../api/auth_repository.dart';
+import '../api/booking_repository.dart';
 import '../navigation/app_page_route.dart';
+import '../screens/invite_registration_screen.dart';
+import '../screens/manage_booking_screen.dart';
 import '../screens/reset_password_screen.dart';
+import 'deep_link_parser.dart';
 
-/// Handles CarePath password-reset deep links:
-/// `carepath://reset-password?token=...&email=...&tenant=riverside`
+/// Deep links: `adventpatient://register/<token>`, `adventpatient://booking/manage/<token>`, reset password, HTTPS app-link paths.
 class DeepLinkService {
   DeepLinkService._();
 
@@ -32,9 +35,7 @@ class DeepLinkService {
       if (initial != null) {
         await _handle(initial);
       }
-    } catch (_) {
-      // Ignore cold-start parse failures; URI stream still works.
-    }
+    } catch (_) {}
 
     await _sub?.cancel();
     _sub = _appLinks.uriLinkStream.listen(_handle);
@@ -42,7 +43,9 @@ class DeepLinkService {
 
   Future<void> flushPending() async {
     final pending = _pending;
-    if (pending == null) return;
+    if (pending == null) {
+      return;
+    }
     _pending = null;
     await _handle(pending);
   }
@@ -53,12 +56,45 @@ class DeepLinkService {
   }
 
   Future<void> _handle(Uri uri) async {
-    final reset = _parseReset(uri);
-    if (reset == null) return;
-
     final auth = _auth;
     final nav = _navigatorKey?.currentState;
-    if (auth == null) return;
+    if (auth == null) {
+      return;
+    }
+
+    final registration = DeepLinkParser.registrationToken(uri);
+    if (registration != null) {
+      if (nav == null) {
+        _pending = uri;
+        return;
+      }
+      nav.push(
+        AppPageRoute(
+          builder: (_) => InviteRegistrationScreen(auth: auth, token: registration),
+        ),
+      );
+      return;
+    }
+
+    final manageToken = DeepLinkParser.manageBookingToken(uri);
+    if (manageToken != null) {
+      if (nav == null) {
+        _pending = uri;
+        return;
+      }
+      final booking = BookingRepository(auth.client);
+      nav.push(
+        AppPageRoute(
+          builder: (_) => ManageBookingScreen(booking: booking, manageToken: manageToken),
+        ),
+      );
+      return;
+    }
+
+    final reset = DeepLinkParser.resetPassword(uri);
+    if (reset == null) {
+      return;
+    }
 
     if (reset.tenant != null && reset.tenant!.isNotEmpty) {
       final baseUrl = await auth.client.baseUrl();
@@ -80,41 +116,4 @@ class DeepLinkService {
       ),
     );
   }
-
-  _ResetLink? _parseReset(Uri uri) {
-    final isCarePathScheme = uri.scheme == 'carepath';
-    final isHttpsBridge = (uri.scheme == 'http' || uri.scheme == 'https') &&
-        uri.path.contains('app-link/reset-password');
-    final isCustomPath = uri.host == 'reset-password' ||
-        uri.path == '/reset-password' ||
-        uri.path.endsWith('/reset-password');
-
-    if (!isCarePathScheme && !isHttpsBridge && !isCustomPath) {
-      return null;
-    }
-
-    final token = uri.queryParameters['token']?.trim() ?? '';
-    final email = uri.queryParameters['email']?.trim() ?? '';
-    if (token.isEmpty || email.isEmpty) {
-      return null;
-    }
-
-    return _ResetLink(
-      token: token,
-      email: email,
-      tenant: uri.queryParameters['tenant']?.trim(),
-    );
-  }
-}
-
-class _ResetLink {
-  const _ResetLink({
-    required this.token,
-    required this.email,
-    this.tenant,
-  });
-
-  final String token;
-  final String email;
-  final String? tenant;
 }

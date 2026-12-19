@@ -1,5 +1,3 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'api_client.dart';
 
 class AuthRepository {
@@ -8,24 +6,80 @@ class AuthRepository {
   final ApiClient client;
 
   Future<Map<String, dynamic>> login(String email, String password) async {
-    final data = await client.post('/auth/login', {
-      'email': email,
+    final tenantSlug = await client.tenantSlug();
+    final data = await client.post('/portal/auth/login', {
+      'tenantSlug': tenantSlug,
+      'email': email.trim(),
       'password': password,
-      'device_name': 'flutter',
     });
-    await _persist(data);
+    final token = (data['accessToken'] ?? data['access_token'] ?? data['token']) as String?;
+    if (token == null || token.isEmpty) {
+      throw ApiException('Sign-in succeeded but no access token was returned.');
+    }
+    await client.persistAccessToken(token);
     return data;
   }
 
-  Future<Map<String, dynamic>> register(Map<String, dynamic> payload) async {
-    final data = await client.post('/auth/register', payload);
-    await _persist(data);
-    return data;
+  Future<Map<String, dynamic>> profile() => client.get('/portal/profile');
+
+  Future<List<Map<String, dynamic>>> proxyAccess() async {
+    final data = await client.get('/portal/proxy-access');
+    final rows = data['proxies'] ?? data['items'] ?? data['data'];
+    if (rows is List) {
+      return [
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
+    }
+    return [];
   }
 
-  Future<Map<String, dynamic>> forgotPassword(String email) {
-    return client.post('/auth/forgot-password', {
+  Future<Map<String, dynamic>> grantProxyAccess({
+    required String proxyEmail,
+    required String relationship,
+  }) {
+    return client.post('/portal/proxy-access', {
+      'proxyEmail': proxyEmail,
+      'relationship': relationship,
+    }, auth: true);
+  }
+
+  Future<Map<String, dynamic>> submitIntake({
+    required String questionnaireId,
+    required Map<String, dynamic> responses,
+  }) {
+    return client.post('/portal/intake', {
+      'questionnaireId': questionnaireId,
+      'responses': responses,
+    }, auth: true);
+  }
+
+  Future<List<Map<String, dynamic>>> consentHistory() async {
+    final data = await client.get('/portal/consent-history');
+    final rows = data['consents'] ?? data['items'] ?? data;
+    if (rows is List) {
+      return [
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>> registrationInvite(String token) =>
+      client.get('/public/registration/$token', auth: false);
+
+  Future<Map<String, dynamic>> completeRegistrationInvite(
+    String token,
+    Map<String, dynamic> payload,
+  ) =>
+      client.patch('/public/registration/$token', payload, auth: false);
+
+  /// Proposed backend — kept for UI with graceful failure messaging.
+  Future<Map<String, dynamic>> forgotPassword(String email) async {
+    return client.post('/portal/auth/forgot-password', {
       'email': email,
+      'tenantSlug': await client.tenantSlug(),
     });
   }
 
@@ -35,52 +89,27 @@ class AuthRepository {
     required String password,
     required String passwordConfirmation,
   }) {
-    return client.post('/auth/reset-password', {
+    return client.post('/portal/auth/reset-password', {
       'email': email,
       'token': token,
       'password': password,
-      'password_confirmation': passwordConfirmation,
+      'passwordConfirmation': passwordConfirmation,
     });
   }
 
-  Future<Map<String, dynamic>> me() => client.get('/me');
+  Future<bool> hasSession() => client.hasSession();
 
-  Future<Map<String, dynamic>> clinics() => client.get('/me/clinics');
-
-  Future<Map<String, dynamic>> useNearestClinic() =>
-      client.post('/me/preferred-clinic', {}, auth: true);
-
-  Future<Map<String, dynamic>> setPreferredClinic(String facilityId) =>
-      client.post('/me/preferred-clinic', {
-        'facility_id': facilityId,
-      }, auth: true);
-
-  Future<Map<String, dynamic>> switchProxy(int identityId) =>
-      client.post('/me/proxy', {
-        'identity_id': identityId,
-      }, auth: true);
-
-  Future<bool> hasSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
-    return token != null && token.isNotEmpty;
-  }
-
-  Future<void> clearSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
-  }
+  Future<void> clearSession() => client.clearSession();
 
   Future<void> logout() async {
     try {
-      await client.post('/auth/logout', {}, auth: true);
+      await client.post('/portal/auth/logout', {}, auth: true);
     } finally {
-      await clearSession();
+      await client.clearSession();
     }
   }
 
-  Future<void> _persist(Map<String, dynamic> data) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('token', data['token'] as String);
-  }
+  Future<void> switchToSelf() => client.setProxyPatientId(null);
+
+  Future<void> switchToProxy(String patientId) => client.setProxyPatientId(patientId);
 }

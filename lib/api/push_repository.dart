@@ -2,23 +2,19 @@ import 'dart:io';
 
 import 'api_client.dart';
 
+/// Push device registration — persisted via notification preferences when backend supports it.
 class PushRepository {
   PushRepository(this.client);
 
   final ApiClient client;
 
-  Future<void> register(String token, {String? platform, String? appVersion}) {
-    return client.post('/devices/push-token', {
-      'token': token,
-      'platform': platform ?? _platform(),
-      'app_version': ?appVersion,
-    }, auth: true);
-  }
-
-  Future<void> unregister(String token) {
-    return client.delete('/devices/push-token', {
-      'token': token,
-    }, auth: true);
+  Future<void> registerDeviceToken(String token, {String? appVersion}) async {
+    await client.patch('/portal/notification-preferences', {
+      'pushDeviceToken': token,
+      'pushPlatform': _platform(),
+      'appVersion': ?appVersion,
+      'hipaa_safe_preview': true,
+    });
   }
 
   String _platform() {
