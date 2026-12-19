@@ -5,30 +5,34 @@ class MessagesRepository {
 
   final ApiClient client;
 
-  Future<Map<String, dynamic>> inbox() => client.get('/messages');
-
-  Future<List<dynamic>> list() async {
-    final data = await inbox();
-    return (data['threads'] as List<dynamic>?) ?? [];
+  Future<List<Map<String, dynamic>>> list() async {
+    final data = await client.get('/portal/messages');
+    final rows = data['messages'] ?? data['threads'] ?? data['items'] ?? data['data'];
+    if (rows is List) {
+      return [
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
+    }
+    return [];
   }
 
-  Future<Map<String, dynamic>> show(int id) {
-    return client.get('/messages/$id');
-  }
+  Future<Map<String, dynamic>> thread(String id) => client.get('/portal/messages/$id');
 
-  Future<Map<String, dynamic>> start({
-    required String queue,
+  Future<Map<String, dynamic>> send({
     required String subject,
     required String body,
+    String? channelId,
+    String? documentId,
   }) {
-    return client.post('/messages', {
-      'queue': queue,
+    return client.post('/portal/messages', {
       'subject': subject,
       'body': body,
+      if (channelId != null) 'channelId': channelId,
+      if (documentId != null) 'documentId': documentId,
     }, auth: true);
   }
 
-  Future<Map<String, dynamic>> reply(int id, String body) {
-    return client.post('/messages/$id', {'body': body}, auth: true);
-  }
+  Future<Map<String, dynamic>> markRead(String id) =>
+      client.post('/portal/messages/$id/read', {}, auth: true);
 }

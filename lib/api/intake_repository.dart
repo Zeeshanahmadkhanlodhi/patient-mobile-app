@@ -5,13 +5,25 @@ class IntakeRepository {
 
   final ApiClient client;
 
-  Future<Map<String, dynamic>> show() => client.get('/intake');
+  Future<List<Map<String, dynamic>>> pendingQuestionnaires() async {
+    final data = await client.get('/portal/questionnaires');
+    final rows = data['questionnaires'] ?? data['items'] ?? data;
+    if (rows is List) {
+      return [
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
+    }
+    return [];
+  }
 
-  Future<Map<String, dynamic>> submit(List<int> answers) async {
-    final data = await client.post('/intake', {
-      'answers': answers,
-      'npp_ack': true,
+  Future<Map<String, dynamic>> submitIntake({
+    required String questionnaireId,
+    required Map<String, dynamic> responses,
+  }) {
+    return client.post('/portal/intake', {
+      'questionnaireId': questionnaireId,
+      'responses': responses,
     }, auth: true);
-    return (data['latest'] as Map<String, dynamic>?) ?? {};
   }
 }

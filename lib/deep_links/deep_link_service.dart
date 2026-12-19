@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../api/auth_repository.dart';
 import '../navigation/app_page_route.dart';
+import '../screens/invite_registration_screen.dart';
 import '../screens/reset_password_screen.dart';
 
-/// Handles CarePath password-reset deep links:
-/// `carepath://reset-password?token=...&email=...&tenant=riverside`
+/// Deep links for emr-v2 patient mobile:
+/// - `adventpatient://reset-password?token=...&email=...&tenant=...`
+/// - `adventpatient://register/:token`
 class DeepLinkService {
   DeepLinkService._();
 
@@ -32,9 +34,7 @@ class DeepLinkService {
       if (initial != null) {
         await _handle(initial);
       }
-    } catch (_) {
-      // Ignore cold-start parse failures; URI stream still works.
-    }
+    } catch (_) {}
 
     await _sub?.cancel();
     _sub = _appLinks.uriLinkStream.listen(_handle);
@@ -53,12 +53,26 @@ class DeepLinkService {
   }
 
   Future<void> _handle(Uri uri) async {
-    final reset = _parseReset(uri);
-    if (reset == null) return;
-
     final auth = _auth;
     final nav = _navigatorKey?.currentState;
     if (auth == null) return;
+
+    final registration = _parseRegistration(uri);
+    if (registration != null) {
+      if (nav == null) {
+        _pending = uri;
+        return;
+      }
+      nav.push(
+        AppPageRoute(
+          builder: (_) => InviteRegistrationScreen(auth: auth, token: registration),
+        ),
+      );
+      return;
+    }
+
+    final reset = _parseReset(uri);
+    if (reset == null) return;
 
     if (reset.tenant != null && reset.tenant!.isNotEmpty) {
       final baseUrl = await auth.client.baseUrl();
@@ -81,15 +95,24 @@ class DeepLinkService {
     );
   }
 
+  String? _parseRegistration(Uri uri) {
+    if (uri.host == 'register' || uri.path.startsWith('/register/')) {
+      final parts = uri.pathSegments;
+      if (parts.length >= 2 && parts[0] == 'register') return parts[1];
+      if (uri.host == 'register' && uri.pathSegments.isNotEmpty) return uri.pathSegments.first;
+    }
+    return null;
+  }
+
   _ResetLink? _parseReset(Uri uri) {
-    final isCarePathScheme = uri.scheme == 'carepath';
+    final supportedScheme = uri.scheme == 'adventpatient' || uri.scheme == 'carepath';
     final isHttpsBridge = (uri.scheme == 'http' || uri.scheme == 'https') &&
         uri.path.contains('app-link/reset-password');
     final isCustomPath = uri.host == 'reset-password' ||
         uri.path == '/reset-password' ||
         uri.path.endsWith('/reset-password');
 
-    if (!isCarePathScheme && !isHttpsBridge && !isCustomPath) {
+    if (!supportedScheme && !isHttpsBridge && !isCustomPath) {
       return null;
     }
 
@@ -108,11 +131,7 @@ class DeepLinkService {
 }
 
 class _ResetLink {
-  const _ResetLink({
-    required this.token,
-    required this.email,
-    this.tenant,
-  });
+  const _ResetLink({required this.token, required this.email, this.tenant});
 
   final String token;
   final String email;

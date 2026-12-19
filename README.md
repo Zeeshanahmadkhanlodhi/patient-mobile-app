@@ -1,35 +1,29 @@
-# Patient Portal — mobile app
+# AdventEMR Patient Mobile App
 
-Standalone Flutter app for the Patient Portal. It talks to the same Laravel API as the website.
+Flutter patient portal for **emr-v2** (`/api/portal/*` and `/api/public/*`). Multi-tenant clinic gateway URL + tenant slug, Calm Ledger design system, InstaMed billing, HIPAA app lock, and 5-pillar navigation.
 
-Layout on disk:
+## Configure clinic connection
 
-- Website / API: `/Users/zeeshanahmad/Downloads/patientportal`
-- This app: `/Users/zeeshanahmad/Downloads/MOBILE APP`
+On the sign-in screen, open **Clinic connection settings**:
 
-## Run
+- **Gateway URL:** `https://<your-emr-v2-host>/api`
+- **Tenant slug:** clinic tenant identifier used by `POST /api/portal/auth/login`
 
-From this folder:
+## Local development
 
 ```bash
 flutter pub get
-flutter run
+flutter analyze
+flutter test
 ```
 
-On sign-in, open **Clinic / API** and set:
+Point the gateway URL at your running emr-v2 gateway (default in code: `http://127.0.0.1:3000/api`).
 
-- Portal address: laptop LAN IP plus port, for example `http://192.168.1.20:8010` (not `127.0.0.1` on a physical phone)
-- Clinic slug: `riverside` for the demo
+## Deep links
 
-Serve the Laravel API so the phone can reach it:
+- Password reset: `adventpatient://reset-password?email=...&token=...&tenant=...`
+- Invite registration: `adventpatient://register/<token>`
 
-```bash
-cd /Users/zeeshanahmad/Downloads/patientportal
-php artisan serve --host=0.0.0.0 --port=8010
-```
+## Android privacy
 
-Demo staff: `staff@riverside.example` / `password`.
-
-## Screens
-
-Home, visits, messages, records, care, billing, privacy, intake, and a home vitals reading form. Same email and password as the website.
+`FLAG_SECURE` is enabled via `com.adventemr.patient/privacy` in `MainActivity` to reduce PHI exposure in recents screenshots.

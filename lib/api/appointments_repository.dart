@@ -5,50 +5,47 @@ class AppointmentsRepository {
 
   final ApiClient client;
 
-  Future<List<dynamic>> list() async {
-    final data = await client.get('/appointments');
-    return (data['appointments'] as List<dynamic>?) ?? [];
-  }
-
-  Future<List<dynamic>> providers({String? facilityId}) async {
-    final query = facilityId == null || facilityId.isEmpty
-        ? ''
-        : '?facility_id=${Uri.encodeQueryComponent(facilityId)}';
-    final data = await client.get('/appointments/providers$query');
-    return (data['providers'] as List<dynamic>?) ?? [];
-  }
-
-  Future<List<dynamic>> slots(String providerId, {String? facilityId}) async {
-    final params = <String, String>{'provider_id': providerId};
-    if (facilityId != null && facilityId.isNotEmpty) {
-      params['facility_id'] = facilityId;
+  Future<List<Map<String, dynamic>>> list() async {
+    final data = await client.get('/portal/appointments');
+    final rows = data['appointments'] ?? data['items'] ?? data['data'];
+    if (rows is List) {
+      return [
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
     }
-    final query = params.entries
-        .map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
-        .join('&');
-    final data = await client.get('/appointments/slots?$query');
-    return (data['slots'] as List<dynamic>?) ?? [];
+    return [];
   }
 
-  Future<Map<String, dynamic>> book(
-    String providerId,
-    String start, {
-    String? facilityId,
-    String? facilityName,
-  }) {
-    return client.post('/appointments', {
-      'provider_id': providerId,
-      'start': start,
-      if (facilityId != null && facilityId.isNotEmpty) 'facility_id': facilityId,
-      if (facilityName != null && facilityName.isNotEmpty) 'facility_name': facilityName,
+  Future<Map<String, dynamic>> telehealth(String appointmentId) =>
+      client.get('/portal/appointments/$appointmentId/telehealth');
+
+  Future<Map<String, dynamic>> cancelRequest(String appointmentId, {String? reason}) {
+    return client.post('/portal/appointments/cancel-request', {
+      'appointmentId': appointmentId,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
     }, auth: true);
   }
 
-  Future<void> cancel(int id) async {
-    await client.post('/appointments/$id/cancel', {}, auth: true);
+  Future<List<Map<String, dynamic>>> questionnaires() async {
+    final data = await client.get('/portal/questionnaires');
+    final rows = data['questionnaires'] ?? data['items'] ?? data;
+    if (rows is List) {
+      return [
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
+    }
+    return [];
   }
 
-  Future<void> checkIn(int id) async {
-    await client.post('/appointments/$id/check-in', {}, auth: true);
+  Future<Map<String, dynamic>> submitQuestionnaire(
+    String instrument,
+    Map<String, dynamic> responses,
+  ) {
+    return client.post('/portal/questionnaires/$instrument/submit', responses, auth: true);
   }
+
+  Future<Map<String, dynamic>> publicTelehealthRoom(String roomCode) =>
+      client.get('/public/telehealth/room/$roomCode', auth: false);
 }

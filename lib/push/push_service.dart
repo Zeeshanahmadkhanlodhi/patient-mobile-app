@@ -14,7 +14,7 @@ import '../firebase_options.dart';
 
 typedef PushOpenHandler = void Function(Map<String, dynamic> data);
 
-/// Registers the FCM token with the Laravel portal after login.
+/// Registers the FCM token with emr-v2 notification preferences after login.
 /// No-ops until Firebase options / google-services are configured.
 class PushService {
   PushService._();
@@ -71,7 +71,7 @@ class PushService {
       final token = await FirebaseMessaging.instance.getToken();
       if (token == null || token.isEmpty) return;
       await _persistToken(token);
-      await PushRepository(auth.client).register(token);
+      await PushRepository(auth.client).registerDeviceToken(token);
     } catch (error) {
       debugPrint('PushService: token sync failed: $error');
     }
@@ -81,11 +81,6 @@ class PushService {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString(_tokenPrefsKey);
     if (token == null || token.isEmpty) return;
-    try {
-      await PushRepository(auth.client).unregister(token);
-    } catch (_) {
-      // Best-effort on logout.
-    }
     await prefs.remove(_tokenPrefsKey);
   }
 
