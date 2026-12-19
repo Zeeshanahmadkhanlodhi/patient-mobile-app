@@ -23,8 +23,8 @@ class RecordsRepository {
   Future<Map<String, dynamic>> requestRefill(String prescriptionId, {String? note, String? pharmacyId}) {
     return client.post('/portal/refill-requests', {
       'prescriptionId': prescriptionId,
-      if (note != null && note.isNotEmpty) 'note': note,
-      if (pharmacyId != null) 'pharmacyId': pharmacyId,
+      'note': ?(note != null && note.isNotEmpty ? note : null),
+      'pharmacyId': ?pharmacyId,
     }, auth: true);
   }
 

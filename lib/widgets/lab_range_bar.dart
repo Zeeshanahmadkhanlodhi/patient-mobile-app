@@ -244,12 +244,12 @@ class _RangeTrack extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('${low.toStringAsFixed(1)}', style: Theme.of(context).textTheme.labelSmall),
+            Text(low.toStringAsFixed(1), style: Theme.of(context).textTheme.labelSmall),
             Text(
               'Normal ${high == low ? '' : '< ${high.toStringAsFixed(1)}'}${data.unit != null ? ' ${data.unit}' : ''}',
               style: Theme.of(context).textTheme.labelSmall,
             ),
-            Text('${maxVis.toStringAsFixed(1)}', style: Theme.of(context).textTheme.labelSmall),
+            Text(maxVis.toStringAsFixed(1), style: Theme.of(context).textTheme.labelSmall),
           ],
         ),
       ],

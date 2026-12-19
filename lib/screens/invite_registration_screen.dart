@@ -32,10 +32,12 @@ class _InviteRegistrationScreenState extends State<InviteRegistrationScreen> {
       invite = await widget.auth.registrationInvite(widget.token);
       if (mounted) setState(() => loading = false);
     } catch (e) {
-      if (mounted) setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+        });
+      }
     }
   }
 

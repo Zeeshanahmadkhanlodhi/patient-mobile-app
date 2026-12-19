@@ -28,8 +28,8 @@ class MessagesRepository {
     return client.post('/portal/messages', {
       'subject': subject,
       'body': body,
-      if (channelId != null) 'channelId': channelId,
-      if (documentId != null) 'documentId': documentId,
+      'channelId': ?channelId,
+      'documentId': ?documentId,
     }, auth: true);
   }
 

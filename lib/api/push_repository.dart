@@ -12,7 +12,7 @@ class PushRepository {
     await client.patch('/portal/notification-preferences', {
       'pushDeviceToken': token,
       'pushPlatform': _platform(),
-      if (appVersion != null) 'appVersion': appVersion,
+      'appVersion': ?appVersion,
       'hipaa_safe_preview': true,
     });
   }

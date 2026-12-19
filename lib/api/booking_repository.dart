@@ -13,8 +13,9 @@ class BookingRepository {
     return _rows(data, 'locations');
   }
 
-  Future<List<Map<String, dynamic>>> providers(String clinicKey) async {
-    final data = await client.get('/public/booking/$clinicKey/providers', auth: false);
+  Future<List<Map<String, dynamic>>> providers(String clinicKey, {String? locationId}) async {
+    final suffix = locationId == null ? '' : '?locationId=${Uri.encodeQueryComponent(locationId)}';
+    final data = await client.get('/public/booking/$clinicKey/providers$suffix', auth: false);
     return _rows(data, 'providers');
   }
 
@@ -30,11 +31,24 @@ class BookingRepository {
   Future<Map<String, dynamic>> verifyOtp(String clinicKey, Map<String, dynamic> body) =>
       client.post('/public/booking/$clinicKey/otp/verify', body, auth: false);
 
+  Future<Map<String, dynamic>> bookingPaymentSession(String clinicKey, {required int amountCents}) =>
+      client.post('/public/booking/$clinicKey/payments/session', {
+        'amountCents': amountCents,
+      }, auth: false);
+
   Future<Map<String, dynamic>> bookAppointment(String clinicKey, Map<String, dynamic> body) =>
       client.post('/public/booking/$clinicKey/appointments', body, auth: false);
 
   Future<Map<String, dynamic>> manageBooking(String token) =>
       client.get('/public/booking/manage/$token', auth: false);
+
+  Future<Map<String, dynamic>> cancelManagedBooking(String token, {String? reason}) =>
+      client.post('/public/booking/manage/$token/cancel', {
+        'reason': ?(reason != null && reason.isNotEmpty ? reason : null),
+      }, auth: false);
+
+  Future<Map<String, dynamic>> rescheduleManagedBooking(String token, Map<String, dynamic> body) =>
+      client.post('/public/booking/manage/$token/reschedule', body, auth: false);
 
   List<Map<String, dynamic>> _rows(Map<String, dynamic> data, String key) {
     final rows = data[key] ?? data['items'] ?? data['data'];

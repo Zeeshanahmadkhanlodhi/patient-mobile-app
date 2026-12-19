@@ -89,7 +89,7 @@ class _ClinicLogo extends StatelessWidget {
         logoUrl!,
         height: 28,
         width: 28,
-        errorBuilder: (_, __, ___) => _tile(sem),
+        errorBuilder: (_, _, _) => _tile(sem),
       );
     }
     return _tile(sem);

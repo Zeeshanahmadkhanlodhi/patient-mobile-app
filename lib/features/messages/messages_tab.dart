@@ -43,10 +43,12 @@ class _MessagesTabState extends State<MessagesTab> {
       widget.onUnreadChanged();
       if (mounted) setState(() => loading = false);
     } catch (e) {
-      if (mounted) setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+        });
+      }
     }
   }
 
@@ -80,7 +82,7 @@ class _MessagesTabState extends State<MessagesTab> {
                           ? ListView(children: const [SizedBox(height: 80), Center(child: Text('No messages yet.'))])
                           : ListView.separated(
                               itemCount: threads.length,
-                              separatorBuilder: (_, __) => const Divider(height: 1),
+                              separatorBuilder: (_, _) => const Divider(height: 1),
                               itemBuilder: (context, i) {
                                 final row = threads[i];
                                 final unread = row['read'] == false || row['unread'] == true;

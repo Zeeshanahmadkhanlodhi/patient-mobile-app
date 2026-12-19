@@ -23,6 +23,7 @@ Point the gateway URL at your running emr-v2 gateway (default in code: `http://1
 
 - Password reset: `adventpatient://reset-password?email=...&token=...&tenant=...`
 - Invite registration: `adventpatient://register/<token>`
+- Manage booking: `adventpatient://booking/manage/<token>` (HTTPS: `https://<gateway>/app-link/booking/manage/<token>`)
 
 ## Android privacy
 

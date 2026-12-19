@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../api/billing_repository.dart';
+import '../../services/payment_launcher.dart';
 import '../../session/portal_session.dart';
 import '../../theme/calm_ledger_context.dart';
 import '../../widgets/async_state.dart';
 import '../../widgets/patient_status_chip.dart';
 
 class BillingTab extends StatefulWidget {
-  const BillingTab({super.key, required this.session, required this.billing});
+  const BillingTab({
+    super.key,
+    required this.session,
+    required this.billing,
+    this.paymentLauncher,
+  });
 
   final PortalSession session;
   final BillingRepository billing;
+  final PaymentLauncher? paymentLauncher;
 
   @override
   State<BillingTab> createState() => _BillingTabState();
@@ -46,16 +51,22 @@ class _BillingTabState extends State<BillingTab> {
       balanceCents = 0;
       for (final s in statements) {
         final c = s['balanceCents'] ?? s['balance_cents'] ?? s['amountDueCents'];
-        if (c is num) balanceCents += c.toInt();
+        if (c is num) {
+          balanceCents += c.toInt();
+        }
       }
       if (mounted) setState(() => loading = false);
     } catch (e) {
-      if (mounted) setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+        });
+      }
     }
   }
+
+  PaymentLauncher get _payments => widget.paymentLauncher ?? UrlLauncherPaymentLauncher();
 
   Future<void> _pay(int amountCents) async {
     final session = await widget.billing.createPaymentSession(amountCents: amountCents);
@@ -63,8 +74,7 @@ class _BillingTabState extends State<BillingTab> {
     if (url == null || url.isEmpty) {
       throw Exception('InstaMed payment URL was not returned.');
     }
-    final uri = Uri.parse(url);
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    if (!await _payments.openPaymentPage(url)) {
       throw Exception('Could not open InstaMed secure checkout.');
     }
   }

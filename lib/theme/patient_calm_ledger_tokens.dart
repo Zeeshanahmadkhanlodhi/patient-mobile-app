@@ -3,8 +3,6 @@
 // Aligned with: /workspace/emr-design/tablet-app/flutter/calm_ledger_tokens.dart
 // Dart 3 / Flutter Material 3 — Patient-tuned mobile ergonomics
 
-import 'dart:ui' show FontFeature;
-
 import 'package:flutter/material.dart';
 
 /// Touch target & mobile layout constants for iOS (iPhone SE–Pro Max) & Android phones.

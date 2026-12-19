@@ -61,10 +61,12 @@ class _RecordsTabState extends State<RecordsTab> with SingleTickerProviderStateM
       documents = List<Map<String, dynamic>>.from(results[3] as List);
       if (mounted) setState(() => loading = false);
     } catch (e) {
-      if (mounted) setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+        });
+      }
     }
   }
 
@@ -139,7 +141,7 @@ class _SummaryList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: summaries.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (_, i) {
         final s = summaries[i];
         final shared = s['noteSharedWithPatient'] != false;

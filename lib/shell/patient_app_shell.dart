@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/appointments_repository.dart';
 import '../api/auth_repository.dart';
+import '../api/booking_repository.dart';
 import '../api/billing_repository.dart';
 import '../api/messages_repository.dart';
 import '../api/records_repository.dart';
@@ -88,6 +89,7 @@ class _PatientAppShellState extends State<PatientAppShell> {
     final records = RecordsRepository(widget.auth.client);
     final messages = MessagesRepository(widget.auth.client);
     final billing = BillingRepository(widget.auth.client);
+    final booking = BookingRepository(widget.auth.client);
 
     return Listener(
       onPointerDown: (_) => widget.appLock.touchActivity(),
@@ -109,7 +111,7 @@ class _PatientAppShellState extends State<PatientAppShell> {
                     billing: billing,
                     onNavigate: (index) => setState(() => tab = index),
                   ),
-                  VisitsTab(session: session, appointments: appointments),
+                  VisitsTab(session: session, appointments: appointments, booking: booking),
                   RecordsTab(session: session, records: records),
                   MessagesTab(
                     messages: messages,

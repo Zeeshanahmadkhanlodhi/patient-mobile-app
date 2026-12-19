@@ -7,17 +7,24 @@ import '../api/documents_repository.dart';
 import '../api/messages_repository.dart';
 import '../theme/calm_ledger_context.dart';
 
+/// Test hook: supply bytes without `FilePicker`.
+typedef MessageThreadDocumentPicker = Future<({String name, List<int> bytes})?> Function();
+
 class MessageThreadScreen extends StatefulWidget {
   const MessageThreadScreen({
     super.key,
     required this.threadId,
     required this.messages,
     required this.clinicName,
+    this.documents,
+    this.documentPicker,
   });
 
   final String threadId;
   final MessagesRepository messages;
   final String clinicName;
+  final DocumentsRepository? documents;
+  final MessageThreadDocumentPicker? documentPicker;
 
   @override
   State<MessageThreadScreen> createState() => _MessageThreadScreenState();
@@ -26,6 +33,7 @@ class MessageThreadScreen extends StatefulWidget {
 class _MessageThreadScreenState extends State<MessageThreadScreen> {
   final composer = TextEditingController();
   bool loading = true;
+  bool documentUploading = false;
   String? error;
   Map<String, dynamic>? thread;
 
@@ -45,10 +53,42 @@ class _MessageThreadScreenState extends State<MessageThreadScreen> {
       await widget.messages.markRead(widget.threadId);
       if (mounted) setState(() => loading = false);
     } catch (e) {
-      if (mounted) setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _attachDocument() async {
+    setState(() => documentUploading = true);
+    try {
+      final docs = widget.documents ?? DocumentsRepository(widget.messages.client);
+      ({String name, List<int> bytes})? picked;
+      if (widget.documentPicker != null) {
+        picked = await widget.documentPicker!();
+      } else {
+        final pick = await FilePicker.platform.pickFiles(withData: true);
+        final file = pick?.files.first;
+        if (file?.bytes != null) {
+          picked = (name: file!.name, bytes: file.bytes!);
+        }
+      }
+      if (picked == null) {
+        return;
+      }
+      final upload = await docs.upload(
+        fileName: picked.name,
+        contentBase64: base64Encode(picked.bytes),
+      );
+      final docId = (upload['documentId'] ?? upload['id'])?.toString();
+      await _send(documentId: docId);
+    } finally {
+      if (mounted) {
+        setState(() => documentUploading = false);
+      }
     }
   }
 
@@ -104,19 +144,10 @@ class _MessageThreadScreenState extends State<MessageThreadScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          onPressed: () async {
-                            final docs = DocumentsRepository(widget.messages.client);
-                            final pick = await FilePicker.platform.pickFiles(withData: true);
-                            final file = pick?.files.first;
-                            if (file?.bytes == null) return;
-                            final upload = await docs.upload(
-                              fileName: file!.name,
-                              contentBase64: base64Encode(file.bytes!),
-                            );
-                            final docId = (upload['documentId'] ?? upload['id'])?.toString();
-                            await _send(documentId: docId);
-                          },
-                          icon: const Icon(Icons.attach_file),
+                          onPressed: documentUploading ? null : _attachDocument,
+                          icon: documentUploading
+                              ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.attach_file),
                         ),
                         Expanded(
                           child: TextField(

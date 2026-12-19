@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../../api/appointments_repository.dart';
+import '../../api/booking_repository.dart';
 import '../../navigation/app_page_route.dart';
+import '../../screens/public_booking_screen.dart';
 import '../../screens/telehealth_precall_screen.dart';
 import '../../session/portal_session.dart';
 import '../../widgets/async_state.dart';
 import '../../widgets/patient_status_chip.dart';
 
 class VisitsTab extends StatefulWidget {
-  const VisitsTab({super.key, required this.session, required this.appointments});
+  const VisitsTab({
+    super.key,
+    required this.session,
+    required this.appointments,
+    required this.booking,
+  });
 
   final PortalSession session;
   final AppointmentsRepository appointments;
+  final BookingRepository booking;
 
   @override
   State<VisitsTab> createState() => _VisitsTabState();
@@ -45,11 +53,22 @@ class _VisitsTabState extends State<VisitsTab> with SingleTickerProviderStateMix
       all = await widget.appointments.list();
       if (mounted) setState(() => loading = false);
     } catch (e) {
-      if (mounted) setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+        });
+      }
     }
+  }
+
+  void _openBooking() {
+    final key = widget.session.profile?['bookingPublicKey']?.toString() ??
+        widget.session.profile?['tenantSlug']?.toString();
+    AppPageRoute.push(
+      context,
+      PublicBookingScreen(booking: widget.booking, initialClinicKey: key),
+    );
   }
 
   List<Map<String, dynamic>> _upcoming() {
@@ -86,7 +105,7 @@ class _VisitsTabState extends State<VisitsTab> with SingleTickerProviderStateMix
             children: [
               Text('Visits', style: Theme.of(context).textTheme.headlineMedium),
               const Spacer(),
-              FilledButton(onPressed: () {}, child: const Text('Book Visit')),
+              FilledButton(onPressed: _openBooking, child: const Text('Book Visit')),
             ],
           ),
         ),
@@ -158,7 +177,7 @@ class _VisitList extends StatelessWidget {
       child: ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: rows.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, i) {
           final row = rows[i];
           final isVideo = (row['visitType'] ?? row['type'] ?? '').toString().toLowerCase().contains('video');

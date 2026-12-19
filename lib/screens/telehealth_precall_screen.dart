@@ -40,10 +40,12 @@ class _TelehealthPrecallScreenState extends State<TelehealthPrecallScreen> {
       telehealth = await widget.appointments.telehealth(widget.appointmentId);
       if (mounted) setState(() => loading = false);
     } catch (e) {
-      if (mounted) setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+        });
+      }
     }
   }
 

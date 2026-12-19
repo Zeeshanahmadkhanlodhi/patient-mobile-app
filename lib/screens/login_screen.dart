@@ -122,10 +122,37 @@ class _LoginScreenState extends State<LoginScreen> {
               child: const Text('Forgot password?'),
             ),
             TextButton(
-              onPressed: () {
+              onPressed: () async {
+                final tokenCtrl = TextEditingController();
+                final token = await showDialog<String>(
+                  context: context,
+                  builder: (ctx) {
+                    return AlertDialog(
+                      title: const Text('Registration invite'),
+                      content: TextField(
+                        controller: tokenCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Invite token',
+                          helperText: 'Or open the invite link from your clinic email.',
+                        ),
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, tokenCtrl.text.trim()),
+                          child: const Text('Continue'),
+                        ),
+                      ],
+                    );
+                  },
+                );
+                tokenCtrl.dispose();
+                if (!context.mounted || token == null || token.isEmpty) {
+                  return;
+                }
                 AppPageRoute.push(
                   context,
-                  InviteRegistrationScreen(auth: widget.auth, token: 'invite-token'),
+                  InviteRegistrationScreen(auth: widget.auth, token: token),
                 );
               },
               child: const Text('Have an invite link?'),
