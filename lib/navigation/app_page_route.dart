@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Shared CarePath page transition — soft fade with a light horizontal slide.
+/// Shared patient portal page transition — soft fade with a light horizontal slide.
 class AppPageRoute<T> extends PageRouteBuilder<T> {
   AppPageRoute({
     required WidgetBuilder builder,

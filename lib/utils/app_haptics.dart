@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// Shared CarePath haptic cues.
+/// Shared patient portal haptic cues.
 class AppHaptics {
   AppHaptics._();
 
